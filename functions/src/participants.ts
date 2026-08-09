@@ -257,7 +257,7 @@ export const bulkUploadParticipants = fn.https.onCall(
             `Too many participants in a single upload. Maximum allowed is ${maxParticipantsPerCall}.`
         );
     }
-
+    
     const db = getAdmin().firestore();
     const progressRef = db.doc(`bulkUploads/${context.auth!.uid}`);
     let processed = 0;
@@ -370,9 +370,9 @@ export const bulkUploadParticipants = fn.https.onCall(
                 firestoreBatch.set(lookupKeyRef, {
                     participantId: docRef.id,
                     createdAt: getFieldValue().serverTimestamp()
-                });
+            });
             }
-
+            
             await firestoreBatch.commit();
             processed += batch.length;
             const percentage = toInsert.length > 0
@@ -384,12 +384,12 @@ export const bulkUploadParticipants = fn.https.onCall(
                 updatedAt: getFieldValue().serverTimestamp()
             });
         }
-
+        
         await progressRef.update({
             status: 'completed',
             updatedAt: getFieldValue().serverTimestamp()
         });
-
+        
         return {
             success: true,
             processed,
@@ -404,7 +404,7 @@ export const bulkUploadParticipants = fn.https.onCall(
             error: errorMessage,
             updatedAt: getFieldValue().serverTimestamp()
         }).catch(() => {});
-
+        
         throw new functions.https.HttpsError(
             'internal',
             'Error uploading participants',

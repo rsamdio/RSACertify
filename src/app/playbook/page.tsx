@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const STEPS = [
   {
     title: "Create the activity",
-    body: "In the organizer workspace, create a new activity with a clear title, description, and date. It starts as a draft — only you can see it until you publish."
+    body: "In the organizer workspace, create a new activity with a clear title, description, and date. It starts as a draft; only you can see it until you publish."
   },
   {
     title: "Upload designs",

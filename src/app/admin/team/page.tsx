@@ -27,9 +27,9 @@ function roleLabel(role?: string) {
 }
 
 function formatExpiry(expiresAt?: number) {
-  if (!expiresAt) return "—";
+  if (!expiresAt) return "-";
   const d = new Date(expiresAt);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "-";
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
@@ -92,7 +92,7 @@ export default function TeamPage() {
       await invitePlatformAdmin(email.trim().toLowerCase());
       setEmail("");
       setMessage(
-        "Invite created. No email is sent automatically — tell them to sign in at /admin with that Google account, then accept the invite on the access screen."
+        "Invite created. No email is sent automatically. Tell them to sign in at /admin with that Google account, then accept the invite on the access screen."
       );
       await refreshPending();
     } catch (err) {
@@ -132,7 +132,7 @@ export default function TeamPage() {
           <h1>Team</h1>
           <p>
             Platform admins can manage activities across Rotaract Certify. Per-activity managers are invited
-            from each activity’s Managers tab — not here. Removing someone from Team does not remove their
+            from each activity’s Managers tab, not here. Removing someone from Team does not remove their
             activity manager rows; manage those on each activity if you want to revoke activity access too.
           </p>
         </div>
@@ -146,7 +146,7 @@ export default function TeamPage() {
           <div>
             <h3 style={{ margin: 0, color: "var(--navy)" }}>Invite a platform admin</h3>
             <p className="meta" style={{ margin: "0.35rem 0 0" }}>
-              Creates a pending invite for their Google email. They must sign in with that account and accept —
+              Creates a pending invite for their Google email. They must sign in with that account and accept;
               we do not email them from Certify.
             </p>
           </div>

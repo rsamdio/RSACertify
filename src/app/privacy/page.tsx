@@ -5,7 +5,7 @@ import { BrandMasthead } from "@/components/BrandMasthead";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Privacy Policy for Rotaract Certify — how Rotaract South Asia MDIO collects, uses, and protects your information.",
+    "Privacy Policy for Rotaract Certify: how Rotaract South Asia MDIO collects, uses, and protects your information.",
   openGraph: {
     title: "Privacy Policy | Rotaract Certify | Rotaract South Asia MDIO"
   }
@@ -303,7 +303,7 @@ export default function PrivacyPage() {
             Email: <a href="mailto:rsamdio@gmail.com">rsamdio@gmail.com</a>
           </p>
           <p>
-            <strong>Privacy and product support — ZeoSpec</strong>
+            <strong>Privacy and product support (ZeoSpec)</strong>
             <br />
             Email: <a href="mailto:rsamdio@gmail.com">rsamdio@gmail.com</a>
           </p>

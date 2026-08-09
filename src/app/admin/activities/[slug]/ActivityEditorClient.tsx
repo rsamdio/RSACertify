@@ -93,9 +93,9 @@ type ParticipantRow = Participant & { additionalFields?: Record<string, string> 
 type ManagerRow = { uid: string; email?: string };
 
 function formatInviteExpiry(expiresAt?: number) {
-  if (!expiresAt) return "—";
+  if (!expiresAt) return "-";
   const d = new Date(expiresAt);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "-";
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
@@ -182,7 +182,7 @@ function guideModeHint(mode: PlacementGuideMode): string {
     case "box":
       return "Drag inside the box to move it. Drag the left or right edge to resize width.";
     case "clean":
-      return "Guides hidden — edit positions and width in the left panel, or switch guides back on.";
+      return "Guides hidden. Edit positions and width in the left panel, or switch guides back on.";
     default: {
       const _exhaustive: never = mode;
       return _exhaustive;
@@ -2037,7 +2037,7 @@ export function ActivityEditorClient({ slug }: Props) {
                 <a
                   className="btn btn-secondary"
                   href={`mailto:?subject=${encodeURIComponent(
-                    `Certificate — ${activity.title}`
+                    `Certificate: ${activity.title}`
                   )}&body=${encodeURIComponent(
                     `Hi,%0A%0AYour certificate is ready to download:%0Ahttps://certify.rsamdio.org/${slug}/%0A%0AUse the email or code shared by organizers.`
                   )}`}
@@ -2413,7 +2413,7 @@ export function ActivityEditorClient({ slug }: Props) {
                   />
                 ) : (
                   <p className="meta" style={{ margin: 0 }}>
-                    Upload a design first — this recipient will use the activity default once designs exist.
+                    Upload a design first. This recipient will use the activity default once designs exist.
                   </p>
                 )}
               </div>
@@ -2562,7 +2562,7 @@ export function ActivityEditorClient({ slug }: Props) {
                           {displayDesignLabel(row)}
                         </td>
                         {customFields.map((field) => (
-                          <td key={field.key}>{row.additionalFields?.[field.key] || "—"}</td>
+                          <td key={field.key}>{row.additionalFields?.[field.key] || "-"}</td>
                         ))}
                         <td>
                           <span
@@ -2634,7 +2634,7 @@ export function ActivityEditorClient({ slug }: Props) {
         <div className="stack">
           <form className="card admin-panel form-grid" onSubmit={onUploadTemplate}>
             <p className="meta" style={{ marginTop: 0 }}>
-              Upload certificate designs (e.g. gold, silver, bronze). Each needs a unique design key —
+              Upload certificate designs (e.g. gold, silver, bronze). Each needs a unique design key,
               used when assigning designs to recipients. Configure certificate fields on Recipients, then place
               them on each artwork under Placement.
             </p>
@@ -2748,7 +2748,7 @@ export function ActivityEditorClient({ slug }: Props) {
                               {activity.defaultTemplateKey === key ? (
                                 <span className="badge badge-active">Default</span>
                               ) : (
-                                <span className="meta">—</span>
+                                <span className="meta">-</span>
                               )}
                             </td>
                             <td>
@@ -3215,7 +3215,7 @@ export function ActivityEditorClient({ slug }: Props) {
               <div>
                 <h3 style={{ margin: 0 }}>Activity managers</h3>
                 <p className="meta" style={{ margin: "0.35rem 0 0" }}>
-                  Managers can help with this activity only. Platform-wide admins are invited from Team — not
+                  Managers can help with this activity only. Platform-wide admins are invited from Team, not
                   here. No email is sent; they sign in with the invited Google account and accept.
                 </p>
               </div>

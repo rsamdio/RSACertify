@@ -11,7 +11,7 @@ export async function GET() {
     "> Digital certificates for Rotaract activities, by Rotaract South Asia MDIO (RSAMDIO).",
     "",
     "- Site: https://certify.rsamdio.org/",
-    "- Parent org: Rotaract South Asia MDIO — https://rsamdio.org/",
+    "- Parent org: Rotaract South Asia MDIO (https://rsamdio.org/)",
     "- Support: rsamdio@gmail.com",
     "",
     "## How certificate lookup works",
@@ -29,12 +29,12 @@ export async function GET() {
     "",
     "## Public routes",
     "",
-    "- [/](https://certify.rsamdio.org/) — activity catalog",
-    "- [/{slug}/](https://certify.rsamdio.org/) — certificate lookup for one activity",
-    "- [/privacy/](https://certify.rsamdio.org/privacy/) — Privacy Policy",
-    "- [/terms/](https://certify.rsamdio.org/terms/) — Terms and Conditions",
-    "- [/playbook/](https://certify.rsamdio.org/playbook/) — organizer how-to",
-    "- [Rotaract Library](https://library.rsamdio.org/) — club templates and checklists",
+    "- [/](https://certify.rsamdio.org/): activity catalog",
+    "- [/{slug}/](https://certify.rsamdio.org/): certificate lookup for one activity",
+    "- [/privacy/](https://certify.rsamdio.org/privacy/): Privacy Policy",
+    "- [/terms/](https://certify.rsamdio.org/terms/): Terms and Conditions",
+    "- [/playbook/](https://certify.rsamdio.org/playbook/): organizer how-to",
+    "- [Rotaract Library](https://library.rsamdio.org/): club templates and checklists",
     "",
     "## Active activities",
     ""
@@ -45,7 +45,7 @@ export async function GET() {
   } else {
     for (const activity of activities) {
       lines.push(
-        `- [${activity.title}](https://certify.rsamdio.org/${activity.slug}/) — ${descriptionToPlainText(activity.description) || "Certificate download"}`
+        `- [${activity.title}](https://certify.rsamdio.org/${activity.slug}/): ${descriptionToPlainText(activity.description) || "Certificate download"}`
       );
     }
   }

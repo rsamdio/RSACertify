@@ -5,7 +5,7 @@ import { BrandMasthead } from "@/components/BrandMasthead";
 export const metadata: Metadata = {
   title: "Terms and Conditions",
   description:
-    "Terms and Conditions for Rotaract Certify — rules for using the Rotaract South Asia MDIO certificate service.",
+    "Terms and Conditions for Rotaract Certify: rules for using the Rotaract South Asia MDIO certificate service.",
   openGraph: {
     title: "Terms and Conditions | Rotaract Certify | Rotaract South Asia MDIO"
   }
@@ -308,7 +308,7 @@ export default function TermsPage() {
             Email: <a href="mailto:rsamdio@gmail.com">rsamdio@gmail.com</a>
           </p>
           <p>
-            <strong>Technical support — ZeoSpec</strong>
+            <strong>Technical support (ZeoSpec)</strong>
             <br />
             Email: <a href="mailto:rsamdio@gmail.com">rsamdio@gmail.com</a>
           </p>

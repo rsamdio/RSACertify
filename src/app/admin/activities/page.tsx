@@ -254,14 +254,14 @@ function ActivitiesList() {
                   <td>
                     <span className={`badge badge-${row.status}`}>{row.status}</span>
                   </td>
-                  <td>{row.date || "—"}</td>
-                  <td>{people !== null ? people : "—"}</td>
+                  <td>{row.date || "-"}</td>
+                  <td>{people !== null ? people : "-"}</td>
                   <td>
                     {downloaded !== null && percent !== null
                       ? `${downloaded} (${percent}%)`
                       : downloaded !== null
                         ? String(downloaded)
-                        : "—"}
+                        : "-"}
                   </td>
                   <td>
                     <div className="admin-row-actions">
