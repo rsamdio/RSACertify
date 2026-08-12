@@ -11,4 +11,4 @@ export const DEFAULT_DESCRIPTION =
 export const DEFAULT_SEO_KEYWORDS =
   "Rotaract, Rotaract Certify, certificate, South Asia, RSAMDIO";
 
-export const DEFAULT_OG_IMAGE = "/assets/images/rotaractcertifyogimg.webp";
+export const DEFAULT_OG_IMAGE = "/assets/images/ogimage.webp";
