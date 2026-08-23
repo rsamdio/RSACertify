@@ -7,7 +7,7 @@ import { RichDescription } from "@/components/RichDescription";
 import { SoftScrollLink } from "@/components/SoftScroll";
 import { descriptionToPlainText } from "@/lib/rich-text";
 import { formatActivityTrust } from "@/lib/trust-counts";
-import { DEFAULT_OG_IMAGE, DEFAULT_SEO_KEYWORDS, SITE_URL } from "@/lib/site-seo";
+import { DEFAULT_OG_IMAGE, DEFAULT_SEO_KEYWORDS, SITE_URL, TWITTER_HANDLE } from "@/lib/site-seo";
 import { ActivityClient } from "./ActivityClient";
 import { ActivityOpenTracker } from "./ActivityOpenTracker";
 
@@ -53,6 +53,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     twitter: {
       card: "summary_large_image",
+      site: TWITTER_HANDLE,
+      creator: TWITTER_HANDLE,
       title: `${title} | Rotaract Certify | Rotaract South Asia MDIO`,
       description,
       images: [ogImage]

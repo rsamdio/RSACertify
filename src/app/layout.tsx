@@ -7,7 +7,9 @@ import {
   DEFAULT_OG_IMAGE,
   DEFAULT_SEO_KEYWORDS,
   DEFAULT_TITLE,
-  SITE_URL
+  SITE_URL,
+  TWITTER_HANDLE,
+  TWITTER_URL
 } from "@/lib/site-seo";
 import "./globals.css";
 
@@ -54,6 +56,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    site: TWITTER_HANDLE,
+    creator: TWITTER_HANDLE,
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
     images: [DEFAULT_OG_IMAGE]
@@ -69,10 +73,12 @@ const orgJsonLd = {
   name: "Rotaract Certify",
   url: SITE_URL,
   logo: `${SITE_URL}/assets/images/rsamdio.webp`,
+  sameAs: [TWITTER_URL],
   parentOrganization: {
     "@type": "Organization",
     name: "Rotaract South Asia MDIO",
-    url: "https://rsamdio.org"
+    url: "https://rsamdio.org",
+    sameAs: [TWITTER_URL]
   },
   email: "rsamdio@gmail.com"
 };
