@@ -124,7 +124,7 @@ export default function PrivacyPage() {
           <li>create, manage, issue, retrieve, and support certificates</li>
           <li>process certificate lookup requests and reduce unauthorized guessing or abuse</li>
           <li>enable browser-based certificate generation and record download status</li>
-          <li>operate CSV and public Google Sheets imports selected by organizers</li>
+          <li>operate CSV, public Google Sheets imports, and automated API webhook integrations selected by organizers</li>
           <li>host and deliver certificate-design assets</li>
           <li>maintain records, resolve errors, provide support, and protect the Service</li>
           <li>understand aggregate product use and improve reliability</li>
@@ -233,7 +233,7 @@ export default function PrivacyPage() {
         <ul>
           <li>
             Activity and recipient records may be retained while an activity remains available and
-            afterward where historical certificate records are needed
+            afterward where historical certificate records are needed. Inactive activities and their associated recipient data may be purged after an extended period of inactivity to minimize data retention.
           </li>
           <li>
             Organizer accounts and access records may be retained until access is removed and for an
@@ -354,6 +354,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Organizer access:</strong> only authorized organizers manage recipient lists
+          </li>
+          <li>
+            <strong>Data breaches:</strong> if an organizer's webhook credentials or external data sources are compromised, the organizer is responsible for notifying affected recipients
           </li>
         </ul>
 

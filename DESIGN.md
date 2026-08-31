@@ -13,7 +13,7 @@
 
 1. **Details** — title, description, status, SEO share fields  
 2. **Design** — upload PNG artwork (keys for recipient assignment)  
-3. **Recipients** — certificate fields, CSV/Sheet import, add recipients, assign designs  
+3. **Recipients** — certificate fields, CSV/Sheet import, webhooks API, add recipients, assign designs  
 4. **Placement** — place certificate fields on each design  
 5. **Managers** — view roster; platform admins invite / cancel / remove  
 

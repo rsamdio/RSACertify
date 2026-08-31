@@ -60,7 +60,7 @@ export default function TermsPage() {
           <li>browser-based generation and download of digital certificate PDFs</li>
           <li>
             an invitation-only organizer workspace for activity details, certificate designs,
-            fields, recipient records, CSV imports, public Google Sheets imports, exports, and
+            fields, recipient records, CSV imports, public Google Sheets imports, API webhook integrations, exports, and
             manager access
           </li>
           <li>role-based administrator and activity-manager access through Google sign-in</li>
@@ -161,8 +161,8 @@ export default function TermsPage() {
           </li>
         </ul>
 
-        <h2>7. CSV and Google Sheets imports</h2>
-        <p>Organizers may import recipient data from a CSV file or from a public Google Sheet.</p>
+        <h2>7. Data Imports and Webhooks</h2>
+        <p>Organizers may import recipient data from a CSV file, a public Google Sheet, or via automated API webhooks.</p>
         <p>
           A Google Sheet import requires the organizer to share the sheet as “Anyone with the link.”
           This may allow anyone with the link to access the sheet outside the Service. Organizers
@@ -173,6 +173,10 @@ export default function TermsPage() {
           By providing a Google Sheets URL, you authorize the Service to retrieve the selected public
           sheet for the import. You must not submit a URL to a sheet that you are not authorized to
           access or share.
+        </p>
+        <p>
+          If using API webhooks, you must keep your webhook secret secure. You are responsible for all 
+          data submitted to your activity's webhook endpoint using your authorization secret.
         </p>
 
         <h2>8. Certificate designs and intellectual property</h2>
@@ -243,6 +247,9 @@ export default function TermsPage() {
           You should retain a local copy of a downloaded certificate. A closed activity may remain
           viewable but may no longer permit certificate lookup or download.
         </p>
+        <p>
+          We reserve the right to instantly throttle, rate-limit, or suspend API webhook access without notice if we determine that it negatively impacts platform stability or violates these Terms.
+        </p>
 
         <h2>13. Disclaimers</h2>
         <p className="legal-callout">
@@ -268,7 +275,12 @@ export default function TermsPage() {
           applicable law.
         </p>
 
-        <h2>15. Suspension and termination</h2>
+        <h2>15. Indemnification</h2>
+        <p>
+          You agree to indemnify, defend, and hold harmless RSAMDIO, ZeoSpec, and their volunteers, officers, and licensors from any claims, damages, liabilities, or legal fees arising out of your breach of these Terms, your unauthorized use of the Service, or your processing of recipient data without a lawful basis.
+        </p>
+
+        <h2>16. Suspension and termination</h2>
         <p>
           We may suspend or terminate access, remove content, or restrict use if we reasonably
           believe that you have breached these Terms, created legal or security risk, misused
@@ -277,11 +289,11 @@ export default function TermsPage() {
         </p>
         <p>
           Termination does not remove obligations that by their nature should continue, including
-          privacy, intellectual-property, acceptable-use, disclaimer, limitation-of-liability, and
+          privacy, intellectual-property, acceptable-use, disclaimer, limitation-of-liability, indemnification, and
           dispute provisions.
         </p>
 
-        <h2>16. Governing law and disputes</h2>
+        <h2>17. Governing law and disputes</h2>
         <p>
           These Terms are governed by the laws of India, without regard to conflict-of-law
           principles.
@@ -292,7 +304,7 @@ export default function TermsPage() {
           arising from these Terms or the Service.
         </p>
 
-        <h2>17. Changes to these Terms</h2>
+        <h2>18. Changes to these Terms</h2>
         <p>
           We may update these Terms to reflect changes to the Service, law, security requirements, or
           organizational practices. The updated Terms will be posted on this page with a revised
@@ -300,7 +312,7 @@ export default function TermsPage() {
           Terms, except where applicable law requires another form of notice or consent.
         </p>
 
-        <h2>18. Contact</h2>
+        <h2>19. Contact</h2>
         <div className="legal-contact">
           <p>
             <strong>Rotaract South Asia MDIO</strong>
@@ -314,7 +326,7 @@ export default function TermsPage() {
           </p>
         </div>
 
-        <h2>19. Severability and entire agreement</h2>
+        <h2>20. Severability and entire agreement</h2>
         <p>
           If a provision of these Terms is unenforceable, it will be enforced to the maximum extent
           permitted by law, and the remaining provisions will remain in effect.
