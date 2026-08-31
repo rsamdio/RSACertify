@@ -245,4 +245,5 @@ export * from './participants';
 export * from './events';
 export * from './read-model-sync';
 export * from './claims';
+export * from './webhooks';
 

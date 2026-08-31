@@ -65,6 +65,10 @@ service cloud.firestore {
         allow read, write: if canAccessActivity(activitySlug);
       }
 
+      match /secrets/{secretId} {
+        allow read, write: if canAccessActivity(activitySlug);
+      }
+
       match /managers/{uid} {
         allow read: if canAccessActivity(activitySlug);
         allow create, update, delete: if isPlatform();

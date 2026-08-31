@@ -72,6 +72,7 @@ import {
   isDescriptionEmpty,
   sanitizeDescriptionHtml
 } from "@/lib/rich-text";
+import { WebhookConfigurator } from "@/components/admin/WebhookConfigurator";
 
 type TabKey = "details" | "participants" | "templates" | "layout" | "managers";
 type ImportMode = "source" | "pickSheet" | "review";
@@ -2379,6 +2380,8 @@ export function ActivityEditorClient({ slug }: Props) {
               ) : null}
             </div>
           </details>
+
+          <WebhookConfigurator slug={slug} activity={activity} />
 
           <details className="card admin-panel admin-collapse" open>
             <summary>

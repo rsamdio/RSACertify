@@ -15,6 +15,12 @@
   status = 301
   force = true
 
+[[redirects]]
+  from = "/api/webhooks/activities/:slug"
+  to = "https://asia-southeast1-rsacertify.cloudfunctions.net/activityWebhook?slug=:slug"
+  status = 200
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]

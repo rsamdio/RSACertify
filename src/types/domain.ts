@@ -47,6 +47,13 @@ export type TemplateConfig = {
   fields?: Record<string, FieldPlacement>;
 };
 
+export type WebhookConfig = {
+  enabled: boolean;
+  secret: string;
+  createdAt: number;
+  lastTriggeredAt?: number;
+};
+
 export type Activity = {
   slug: string;
   title: string;
@@ -67,6 +74,7 @@ export type Activity = {
   participantFields: ParticipantField[];
   participantsCount?: number;
   certificatesCount?: number;
+  webhookConfig?: WebhookConfig;
 };
 
 export type Participant = {
