@@ -714,6 +714,10 @@ export function ActivityEditorClient({ slug }: Props) {
       setError("Description is required.");
       return;
     }
+    if (!activity.date) {
+      setError("Date is required.");
+      return;
+    }
     const publishing = activity.status === "active";
     // Slug renames are intentional and go through requestSlugUpdate — never via Save details.
     const ok = await saveActivity({ ...activity, slug }, "Details saved.");

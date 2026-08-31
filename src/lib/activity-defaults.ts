@@ -26,11 +26,10 @@ export function createActivityDefaults(input: {
   description: string;
   date?: string;
 }): Activity {
-  return {
+  const activity: Activity = {
     slug: input.slug,
     title: input.title,
     description: input.description,
-    date: input.date || undefined,
     status: "draft",
     templates: {},
     defaultTemplateKey: "",
@@ -38,6 +37,12 @@ export function createActivityDefaults(input: {
     participantsCount: 0,
     certificatesCount: 0
   };
+  
+  if (input.date) {
+    activity.date = input.date;
+  }
+  
+  return activity;
 }
 
 export { DEFAULT_FIELD_PLACEMENT };

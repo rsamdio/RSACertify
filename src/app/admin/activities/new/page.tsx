@@ -60,6 +60,10 @@ function NewActivityForm() {
         setError("Description is required.");
         return;
       }
+      if (!date) {
+        setError("Date is required.");
+        return;
+      }
       const { db } = getFirebaseServices();
       const ref = doc(db, "activities", normalized);
       const existing = await getDoc(ref);
