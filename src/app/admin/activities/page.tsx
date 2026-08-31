@@ -63,10 +63,6 @@ function ActivitiesList() {
     setLoading(true);
     setError("");
     try {
-      await Promise.race([
-        syncAdminClaims().catch(() => undefined),
-        new Promise((resolve) => setTimeout(resolve, 8000))
-      ]);
       const { auth } = getFirebaseServices();
       const user = auth.currentUser;
       if (!user) {

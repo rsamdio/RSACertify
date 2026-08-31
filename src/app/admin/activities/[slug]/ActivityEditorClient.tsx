@@ -321,7 +321,6 @@ export function ActivityEditorClient({ slug }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        await syncAdminClaims().catch(() => undefined);
         const { auth, db } = getFirebaseServices();
         const token = await auth.currentUser?.getIdTokenResult();
         const role = String(token?.claims.role || "");
@@ -1148,6 +1147,35 @@ export function ActivityEditorClient({ slug }: Props) {
       const designKey = resolveDesignKey(prev, previewTemplateKey);
       if (!designKey) return prev;
       return updateDesignFieldPlacement(prev, designKey, fieldKey, patch);
+    });
+  }
+
+  function copyPlacementToAllDesigns() {
+    setConfirmState({
+      title: "Overwrite placement on all other designs?",
+      body: "This will copy the exact field positions, fonts, and styling from this design onto all other designs in this activity.",
+      confirmLabel: "Overwrite all",
+      danger: true,
+      action: () => {
+        setActivity((prev) => {
+          if (!prev || !prev.templates) return prev;
+          const sourceDesignKey = resolveDesignKey(prev, previewTemplateKey);
+          if (!sourceDesignKey || !prev.templates[sourceDesignKey]) return prev;
+
+          const sourceFields = prev.templates[sourceDesignKey].fields || {};
+          const nextTemplates = { ...prev.templates };
+
+          for (const key of Object.keys(nextTemplates)) {
+            if (key === sourceDesignKey) continue;
+            nextTemplates[key] = {
+              ...nextTemplates[key],
+              fields: JSON.parse(JSON.stringify(sourceFields))
+            };
+          }
+
+          return { ...prev, templates: nextTemplates };
+        });
+      }
     });
   }
 
@@ -2089,7 +2117,7 @@ export function ActivityEditorClient({ slug }: Props) {
             <div className="admin-collapse-body stack">
               {activity.participantFields.map((field, index) => (
                 <div
-                  key={`${field.key}-${index}`}
+                  key={index}
                   className="form-grid two"
                   style={{
                     borderTop: index ? "1px solid var(--line)" : undefined,
@@ -3082,12 +3110,26 @@ export function ActivityEditorClient({ slug }: Props) {
               <div className="placement-preview">
                 <div className="field" style={{ width: "100%", maxWidth: 420 }}>
                   <label htmlFor="previewTemplate">Editing design</label>
-                  <AdminSelect
-                    id="previewTemplate"
-                    value={activeDesignKey || designKeys[0] || ""}
-                    options={designOptions}
-                    onChange={setPreviewTemplateKey}
-                  />
+                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <AdminSelect
+                        id="previewTemplate"
+                        value={activeDesignKey || designKeys[0] || ""}
+                        options={designOptions}
+                        onChange={setPreviewTemplateKey}
+                      />
+                    </div>
+                    {designKeys.length > 1 && (
+                      <button 
+                        type="button" 
+                        className="btn btn-secondary btn-compact"
+                        onClick={copyPlacementToAllDesigns}
+                        title="Copy this design's placement to all other designs"
+                      >
+                        Copy to all
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="field" style={{ width: "100%", maxWidth: 420 }}>
                   <span className="field-label" id="guides-label">

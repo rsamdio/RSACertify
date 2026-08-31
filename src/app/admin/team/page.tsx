@@ -61,11 +61,7 @@ export default function TeamPage() {
 
   useEffect(() => {
     (async () => {
-      try {
-        await syncAdminClaims();
-      } catch {
-        // ignore
-      }
+
       const { auth } = getFirebaseServices();
       const token = await auth.currentUser?.getIdTokenResult(true);
       const role = String(token?.claims.role || "");
