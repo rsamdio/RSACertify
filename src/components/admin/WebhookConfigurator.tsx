@@ -140,7 +140,7 @@ export function WebhookConfigurator({ slug, activity }: Props) {
       testPayload.lookup = `test-${Date.now()}@example.com`;
       testPayload.name = "Test Webhook User";
       
-      const res = await fetch(endpointUrl, {
+      const res = await fetch(`/api/webhooks/activities/${slug}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
