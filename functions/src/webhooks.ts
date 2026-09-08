@@ -12,15 +12,39 @@ const TIER2_WINDOW_MS = 60_000;
 // Simple in-memory rate limiter for Tier 1 (brute-force defense per IP)
 const tier1Limiter = new Map<string, { count: number; resetAt: number }>();
 
-function enforceTier1(ip: string) {
+function safeCompare(a: string, b: string): boolean {
+    const bufA = Buffer.from(a, 'utf8');
+    const bufB = Buffer.from(b, 'utf8');
+    if (bufA.length !== bufB.length) {
+        return false;
+    }
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function pruneTier1Limiter(now: number) {
+    if (tier1Limiter.size > 500) {
+        for (const [key, val] of tier1Limiter.entries()) {
+            if (val.resetAt < now) {
+                tier1Limiter.delete(key);
+            }
+        }
+    }
+}
+
+function isTier1RateLimited(ip: string): boolean {
     const now = Date.now();
+    pruneTier1Limiter(now);
+    const record = tier1Limiter.get(ip);
+    return Boolean(record && record.resetAt > now && record.count >= TIER1_MAX_FAILED_REQS);
+}
+
+function recordTier1Failure(ip: string): void {
+    const now = Date.now();
+    pruneTier1Limiter(now);
     const record = tier1Limiter.get(ip);
     if (!record || record.resetAt < now) {
         tier1Limiter.set(ip, { count: 1, resetAt: now + TIER1_WINDOW_MS });
         return;
-    }
-    if (record.count >= TIER1_MAX_FAILED_REQS) {
-        throw new functions.https.HttpsError('resource-exhausted', 'Too many failed attempts. Try again later.');
     }
     record.count++;
 }
@@ -76,8 +100,20 @@ export const activityWebhook = fn.https.onRequest(async (req, res) => {
         return;
     }
 
-    const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
-    const ipString = Array.isArray(ip) ? ip[0] : ip;
+    const rawIp = req.headers['x-forwarded-for'] || req.ip || 'unknown';
+    const clientIp = (
+        typeof rawIp === 'string'
+            ? rawIp.split(',')[0].trim()
+            : Array.isArray(rawIp)
+            ? String(rawIp[0]).trim()
+            : String(rawIp)
+    ) || 'unknown';
+
+    if (isTier1RateLimited(clientIp)) {
+        res.setHeader('Retry-After', '60');
+        res.status(429).json({ error: 'Too many failed authentication attempts. Please try again later.' });
+        return;
+    }
 
     try {
         const slug = req.query.slug as string;
@@ -115,18 +151,18 @@ export const activityWebhook = fn.https.onRequest(async (req, res) => {
         
         if (authHeader && authHeader.startsWith('Bearer ')) {
             const token = authHeader.substring(7);
-            if (token === secret) {
+            if (safeCompare(token, secret)) {
                 authenticated = true;
             }
         } else if (signatureHeader && req.rawBody) {
             const expectedSig = 'sha256=' + crypto.createHmac('sha256', secret).update(req.rawBody).digest('hex');
-            if (signatureHeader === expectedSig) {
+            if (safeCompare(signatureHeader, expectedSig)) {
                 authenticated = true;
             }
         }
 
         if (!authenticated) {
-            enforceTier1(ipString);
+            recordTier1Failure(clientIp);
             res.status(401).json({ error: 'Invalid webhook secret or signature.' });
             return;
         }
@@ -175,7 +211,11 @@ export const activityWebhook = fn.https.onRequest(async (req, res) => {
         }
 
         const additionalFields = payload.additionalFields && typeof payload.additionalFields === 'object' 
-            ? Object.fromEntries(Object.entries(payload.additionalFields).filter(([_, v]) => typeof v === 'string' || typeof v === 'number'))
+            ? Object.fromEntries(
+                Object.entries(payload.additionalFields)
+                    .filter(([_, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+                    .map(([k, v]) => [k, String(v).slice(0, 500)])
+              )
             : {};
 
         // 6. Policy A Execution via Transaction

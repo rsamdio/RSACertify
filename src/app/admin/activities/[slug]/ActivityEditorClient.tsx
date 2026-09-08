@@ -20,6 +20,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -28,7 +29,7 @@ import {
 import type { Activity, ActivityStatus, FieldPlacement, Participant, ParticipantField } from "@/types/domain";
 import { renderCertificateCanvas } from "@/lib/certificate/renderer";
 import { CERTIFICATE_FONTS, normalizeHexColor } from "@/lib/certificate-fonts";
-import { slugify } from "@/lib/activity-defaults";
+import { isReservedSlug, slugify } from "@/lib/activity-defaults";
 import { fetchAuthedRtdbJson } from "@/lib/rtdb-rest";
 import { DEFAULT_SEO_KEYWORDS } from "@/lib/site-seo";
 import {
@@ -192,8 +193,12 @@ function guideModeHint(mode: PlacementGuideMode): string {
 }
 
 function csvEscape(value: unknown): string {
-  const str = String(value ?? "");
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+  let str = String(value ?? "");
+  // Prevent spreadsheet formula injection (=, +, -, @, \t, \r)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -697,10 +702,12 @@ export function ActivityEditorClient({ slug }: Props) {
     await copySubcollection(`activities/${slug}/participants`, `activities/${nextSlug}/participants`);
     await copySubcollection(`activities/${slug}/managers`, `activities/${nextSlug}/managers`);
     await copySubcollection(`activities/${slug}/lookupKeys`, `activities/${nextSlug}/lookupKeys`);
+    await copySubcollection(`activities/${slug}/secrets`, `activities/${nextSlug}/secrets`);
 
     await deleteSubcollection(`activities/${slug}/participants`);
     await deleteSubcollection(`activities/${slug}/managers`);
     await deleteSubcollection(`activities/${slug}/lookupKeys`);
+    await deleteSubcollection(`activities/${slug}/secrets`);
     await deleteDoc(doc(db, "activities", slug));
 
     router.replace(`/admin/activities/${nextSlug}?tab=details`);
@@ -741,6 +748,10 @@ export function ActivityEditorClient({ slug }: Props) {
     const nextSlug = slugify(draftSlug);
     if (!nextSlug) {
       setError("Web address cannot be empty.");
+      return;
+    }
+    if (isReservedSlug(nextSlug)) {
+      setError(`“/${nextSlug}” is a reserved web address. Please choose a different slug.`);
       return;
     }
     if (nextSlug === slug) {
@@ -859,6 +870,7 @@ export function ActivityEditorClient({ slug }: Props) {
         await batchDelete(`activities/${slug}/participants`);
         await batchDelete(`activities/${slug}/managers`);
         await batchDelete(`activities/${slug}/lookupKeys`);
+        await batchDelete(`activities/${slug}/secrets`);
         await deleteDoc(doc(db, "activities", slug));
         router.push("/admin/activities");
       }
@@ -1391,14 +1403,19 @@ export function ActivityEditorClient({ slug }: Props) {
         updatedAt: serverTimestamp()
       };
       const refDoc = doc(collection(db, "activities", slug, "participants"));
-      const batch = writeBatch(db);
-      batch.set(refDoc, payload);
-      batch.set(doc(db, "activities", slug, "lookupKeys", toLookupDocId(lookupNorm)), {
-        participantId: refDoc.id,
-        lookup: lookupNorm,
-        createdAt: serverTimestamp()
+      const lookupDocRef = doc(db, "activities", slug, "lookupKeys", toLookupDocId(lookupNorm));
+      await runTransaction(db, async (tx) => {
+        const keySnap = await tx.get(lookupDocRef);
+        if (keySnap.exists()) {
+          throw new Error("LOOKUP_ALREADY_EXISTS");
+        }
+        tx.set(refDoc, payload);
+        tx.set(lookupDocRef, {
+          participantId: refDoc.id,
+          lookup: lookupNorm,
+          createdAt: serverTimestamp()
+        });
       });
-      await batch.commit();
       setParticipants((prev) =>
         [
           ...prev,
@@ -1417,9 +1434,13 @@ export function ActivityEditorClient({ slug }: Props) {
       setNewDesignKey("");
       setCustomFieldValues({});
       flashOk("Person added.");
-    } catch (err) {
+    } catch (err: unknown) {
       console.error(err);
-      setError("Unable to add this recipient.");
+      if (err instanceof Error && err.message === "LOOKUP_ALREADY_EXISTS") {
+        setError("That lookup is already used by someone on this activity.");
+      } else {
+        setError("Unable to add this recipient.");
+      }
     } finally {
       setAddingPerson(false);
     }
@@ -1462,23 +1483,34 @@ export function ActivityEditorClient({ slug }: Props) {
       const prevLookup = toLookupKey(
         participants.find((p) => p.id === editingId)?.lookup || ""
       );
-      const batch = writeBatch(db);
-      batch.update(doc(db, "activities", slug, "participants", editingId), {
-        name: editName.trim(),
-        lookup: lookupNorm,
-        templateKey: design ? design : deleteField(),
-        additionalFields,
-        updatedAt: serverTimestamp()
+      const participantRef = doc(db, "activities", slug, "participants", editingId);
+      const newLookupRef = doc(db, "activities", slug, "lookupKeys", toLookupDocId(lookupNorm));
+      const prevLookupRef =
+        prevLookup && prevLookup !== lookupNorm
+          ? doc(db, "activities", slug, "lookupKeys", toLookupDocId(prevLookup))
+          : null;
+
+      await runTransaction(db, async (tx) => {
+        if (prevLookupRef) {
+          const newKeySnap = await tx.get(newLookupRef);
+          if (newKeySnap.exists()) {
+            throw new Error("LOOKUP_ALREADY_EXISTS");
+          }
+          tx.delete(prevLookupRef);
+        }
+        tx.update(participantRef, {
+          name: editName.trim(),
+          lookup: lookupNorm,
+          templateKey: design ? design : deleteField(),
+          additionalFields,
+          updatedAt: serverTimestamp()
+        });
+        tx.set(newLookupRef, {
+          participantId: editingId,
+          lookup: lookupNorm,
+          updatedAt: serverTimestamp()
+        });
       });
-      if (prevLookup && prevLookup !== lookupNorm) {
-        batch.delete(doc(db, "activities", slug, "lookupKeys", toLookupDocId(prevLookup)));
-      }
-      batch.set(doc(db, "activities", slug, "lookupKeys", toLookupDocId(lookupNorm)), {
-        participantId: editingId,
-        lookup: lookupNorm,
-        updatedAt: serverTimestamp()
-      });
-      await batch.commit();
       setParticipants((prev) =>
         prev
           .map((p) =>
@@ -1496,9 +1528,13 @@ export function ActivityEditorClient({ slug }: Props) {
       );
       cancelEdit();
       flashOk("Person updated.");
-    } catch (err) {
+    } catch (err: unknown) {
       console.error(err);
-      setError("Unable to update this recipient.");
+      if (err instanceof Error && err.message === "LOOKUP_ALREADY_EXISTS") {
+        setError("That lookup is already used by someone on this activity.");
+      } else {
+        setError("Unable to update this recipient.");
+      }
     } finally {
       setAddingPerson(false);
     }
@@ -1934,28 +1970,30 @@ export function ActivityEditorClient({ slug }: Props) {
                     >
                       /{slug}
                     </a>
-                    <button
-                      type="button"
-                      className="slug-edit-trigger"
-                      onClick={beginSlugEdit}
-                      aria-label="Edit web address"
-                      title="Edit web address"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path
-                          d="M4 20h4l10.5-10.5a2.12 2.12 0 0 0-3-3L5 17v3z"
-                          stroke="currentColor"
-                          strokeWidth="1.75"
-                          strokeLinejoin="round"
-                        />
-                        <path
-                          d="M13.5 6.5l3 3"
-                          stroke="currentColor"
-                          strokeWidth="1.75"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </button>
+                    {canDelete ? (
+                      <button
+                        type="button"
+                        className="slug-edit-trigger"
+                        onClick={beginSlugEdit}
+                        aria-label="Edit web address"
+                        title="Edit web address"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <path
+                            d="M4 20h4l10.5-10.5a2.12 2.12 0 0 0-3-3L5 17v3z"
+                            stroke="currentColor"
+                            strokeWidth="1.75"
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d="M13.5 6.5l3 3"
+                            stroke="currentColor"
+                            strokeWidth="1.75"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </button>
+                    ) : null}
                   </div>
                   <p className="meta" style={{ margin: "0.35rem 0 0" }}>
                     Public page link · Changing the address breaks existing shared links.
@@ -2004,6 +2042,56 @@ export function ActivityEditorClient({ slug }: Props) {
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="host">Host / Organizing entity (optional)</label>
+              <input
+                id="host"
+                value={activity.host || ""}
+                onChange={(e) => setActivity({ ...activity, host: e.target.value })}
+                placeholder="e.g. Rotaract Club of Colombo / RID 3220"
+              />
+              <p className="meta" style={{ margin: "0.35rem 0 0" }}>
+                Club, district, or committee organizing this certificate issuance.
+              </p>
+            </div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}>
+              <span className="field-label" style={{ marginBottom: "0.5rem" }}>
+                Public display settings
+              </span>
+              <div className="stack" style={{ gap: "0.65rem" }}>
+                <label className="checkbox-field" htmlFor="edit-show-host">
+                  <input
+                    id="edit-show-host"
+                    type="checkbox"
+                    checked={Boolean(activity.showHost)}
+                    onChange={(e) => setActivity({ ...activity, showHost: e.target.checked })}
+                  />
+                  <div className="checkbox-field-text">
+                    <span className="checkbox-field-label">Show host on public certificate page</span>
+                    <p className="checkbox-field-desc">
+                      Displays &ldquo;Hosted by [Host]&rdquo; in the header on the public certificate page. Keep unchecked if you prefer default Rotaract Certify branding.
+                    </p>
+                  </div>
+                </label>
+
+                <label className="checkbox-field" htmlFor="edit-show-recipients-count">
+                  <input
+                    id="edit-show-recipients-count"
+                    type="checkbox"
+                    checked={Boolean(activity.showRecipientsCount)}
+                    onChange={(e) =>
+                      setActivity({ ...activity, showRecipientsCount: e.target.checked })
+                    }
+                  />
+                  <div className="checkbox-field-text">
+                    <span className="checkbox-field-label">Show recipient count &amp; completion percentage</span>
+                    <p className="checkbox-field-desc">
+                      Displays aggregate completion numbers (e.g. &ldquo;300 recipients · 240 downloaded (80%)&rdquo;) on the certificate page. <strong>Why choose?</strong> Enabling this provides credibility and social proof for large conferences, district events, or open competitions. Keep it disabled to protect privacy and avoid showing low download numbers for smaller, private, or freshly published events.
+                    </p>
+                  </div>
+                </label>
               </div>
             </div>
             <div className="field">

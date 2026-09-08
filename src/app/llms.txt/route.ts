@@ -44,8 +44,10 @@ export async function GET() {
     lines.push("_No active activities published yet._");
   } else {
     for (const activity of activities) {
+      const hostNote =
+        activity.showHost && activity.host?.trim() ? ` (Hosted by ${activity.host.trim()})` : "";
       lines.push(
-        `- [${activity.title}](https://certify.rsamdio.org/${activity.slug}/): ${descriptionToPlainText(activity.description) || "Certificate download"}`
+        `- [${activity.title}](https://certify.rsamdio.org/${activity.slug}/)${hostNote}: ${descriptionToPlainText(activity.description) || "Certificate download"}`
       );
     }
   }

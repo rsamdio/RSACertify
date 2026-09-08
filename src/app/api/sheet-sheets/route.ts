@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invalid url" }, { status: 400 });
   }
 
-  if (parsed.hostname !== "docs.google.com") {
+  if (parsed.protocol !== "https:" || parsed.hostname !== "docs.google.com") {
     return NextResponse.json({ error: "Only Google Sheets links are supported" }, { status: 400 });
   }
 

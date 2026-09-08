@@ -62,32 +62,76 @@ function toLookupDocId(lookup: string): string {
     return cleaned === "." || cleaned === ".." ? `_${cleaned}` : cleaned;
 }
 
-/** Durable rate limit shared across function instances (Firestore). */
+function extractClientIp(req: any): string {
+    if (!req) return "unknown";
+    if (typeof req.ip === "string" && req.ip.trim()) {
+        return req.ip.trim();
+    }
+    const xff = req.headers?.["x-forwarded-for"];
+    if (typeof xff === "string" && xff.trim()) {
+        const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+        if (parts.length > 0) {
+            // Rightmost IP is appended by Google Front End / trusted proxy
+            return parts[parts.length - 1];
+        }
+    }
+    if (Array.isArray(xff) && xff.length > 0) {
+        return String(xff[xff.length - 1]).trim();
+    }
+    return req.connection?.remoteAddress || req.socket?.remoteAddress || "unknown";
+}
+
+/** Durable rate limit shared across function instances (RTDB-backed for zero-cost operation). */
 async function enforceDurableRateLimit(
     key: string,
     maxAttempts: number,
     windowMs: number
 ): Promise<void> {
-    const db = getAdmin().firestore();
-    const ref = db.collection(RATE_LIMIT_COLLECTION).doc(sanitizeRateLimitDocId(key));
-    const current = now();
+    const sanitizedKey = sanitizeRateLimitDocId(key).replace(/\./g, "_");
+    try {
+        const rtdb = getAdmin().database();
+        const ref = rtdb.ref(`rateLimits/verify_${sanitizedKey}`);
+        const result = await ref.transaction((current) => {
+            const currentTime = now();
+            if (!current || !current.resetAt || current.resetAt < currentTime) {
+                return { count: 1, resetAt: currentTime + windowMs };
+            }
+            if (current.count >= maxAttempts) {
+                return; // Abort transaction without modifying
+            }
+            return { count: (current.count || 0) + 1, resetAt: current.resetAt };
+        });
 
-    await db.runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
-        const data = snap.data() as { count?: number; resetAt?: number } | undefined;
-        if (!data || !data.resetAt || data.resetAt < current) {
-            tx.set(ref, { count: 1, resetAt: current + windowMs, updatedAt: current });
-            return;
-        }
-        const count = Number(data.count || 0);
-        if (count >= maxAttempts) {
+        if (!result.committed) {
             throw new functions.https.HttpsError(
                 "resource-exhausted",
                 "Too many attempts. Please wait a minute and try again."
             );
         }
-        tx.update(ref, { count: count + 1, updatedAt: current });
-    });
+    } catch (err: unknown) {
+        if (isHttpsError(err)) throw err;
+        // Graceful fallback to Firestore if RTDB is temporarily unavailable
+        const db = getAdmin().firestore();
+        const ref = db.collection(RATE_LIMIT_COLLECTION).doc(sanitizeRateLimitDocId(key));
+        const current = now();
+
+        await db.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            const data = snap.data() as { count?: number; resetAt?: number } | undefined;
+            if (!data || !data.resetAt || data.resetAt < current) {
+                tx.set(ref, { count: 1, resetAt: current + windowMs, updatedAt: current });
+                return;
+            }
+            const count = Number(data.count || 0);
+            if (count >= maxAttempts) {
+                throw new functions.https.HttpsError(
+                    "resource-exhausted",
+                    "Too many attempts. Please wait a minute and try again."
+                );
+            }
+            tx.update(ref, { count: count + 1, updatedAt: current });
+        });
+    }
 }
 
 function isHttpsError(error: unknown): error is functions.https.HttpsError {
@@ -126,7 +170,9 @@ async function verifyDownloadToken(token: string): Promise<DownloadTokenPayload>
         throw new functions.https.HttpsError("permission-denied", "Invalid token");
     }
     const expected = crypto.createHmac("sha256", secret).update(body).digest("base64url");
-    if (expected !== sig) {
+    const bufExpected = Buffer.from(expected, "utf8");
+    const bufSig = Buffer.from(sig, "utf8");
+    if (bufExpected.length !== bufSig.length || !crypto.timingSafeEqual(bufExpected, bufSig)) {
         throw new functions.https.HttpsError("permission-denied", "Invalid token");
     }
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as DownloadTokenPayload;
@@ -299,10 +345,16 @@ export const bulkUploadParticipants = fn.https.onCall(
             }
         }
 
-        const additionalFields =
+        const rawFields =
             participant.additionalFields && typeof participant.additionalFields === 'object'
-                ? (participant.additionalFields as Record<string, string>)
+                ? (participant.additionalFields as Record<string, unknown>)
                 : {};
+        const additionalFields: Record<string, string> = {};
+        for (const [k, v] of Object.entries(rawFields)) {
+            if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+                additionalFields[k] = String(v).slice(0, 500);
+            }
+        }
 
         prepared.push({
             name: safeName,
@@ -354,6 +406,8 @@ export const bulkUploadParticipants = fn.https.onCall(
         for (let i = 0; i < toInsert.length; i += batchSize) {
             const batch = toInsert.slice(i, i + batchSize);
             const firestoreBatch = db.batch();
+            const rtdbUpdates: Record<string, unknown> = {};
+            const rtdbNow = Date.now();
 
             for (const row of batch) {
                 const docRef = db.collection(`activities/${activitySlug}/participants`).doc();
@@ -370,10 +424,24 @@ export const bulkUploadParticipants = fn.https.onCall(
                 firestoreBatch.set(lookupKeyRef, {
                     participantId: docRef.id,
                     createdAt: getFieldValue().serverTimestamp()
-            });
+                });
+                rtdbUpdates[docRef.id] = {
+                    id: docRef.id,
+                    name: row.name,
+                    lookup: row.lookup,
+                    certificateStatus: 'pending',
+                    templateKey: row.templateKey || '',
+                    additionalFields: row.additionalFields,
+                    updatedAt: rtdbNow
+                };
             }
             
             await firestoreBatch.commit();
+            await getAdmin()
+                .database()
+                .ref(`activities/${activitySlug}/participants/index`)
+                .update(rtdbUpdates)
+                .catch((err) => console.warn('RTDB index sync warning in bulkUpload:', err));
             processed += batch.length;
             const percentage = toInsert.length > 0
                 ? Math.round((processed / toInsert.length) * 100)
@@ -446,7 +514,7 @@ export const verifyCertificate = withVerifyProtection.https.onCall(
         }
 
         try {
-            const ip = context?.rawRequest?.ip || "unknown";
+            const ip = extractClientIp(context?.rawRequest);
             await enforceDurableRateLimit(
                 `verify:${ip}:${activitySlug}`,
                 VERIFY_RATE_MAX,
@@ -636,6 +704,11 @@ export const acceptInvite = fn.https.onCall(
                 { merge: true }
             );
         } else if (invite.type === 'manager' && invite.activitySlug) {
+            const activityDoc = await getAdmin().firestore().doc(`activities/${invite.activitySlug}`).get();
+            if (!activityDoc.exists) {
+                await inviteRef.delete();
+                throw new functions.https.HttpsError('not-found', 'The activity for this invitation no longer exists');
+            }
             batch.set(
                 getAdmin().firestore().doc(`activities/${invite.activitySlug}/managers/${context.auth.uid}`),
                 {

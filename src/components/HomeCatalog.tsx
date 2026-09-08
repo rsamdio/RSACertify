@@ -10,6 +10,8 @@ export type CatalogItem = {
   description: string;
   date?: string;
   status: "active" | "closed";
+  host?: string;
+  showHost?: boolean;
 };
 
 function formatDate(value?: string) {
@@ -40,7 +42,8 @@ export function HomeCatalog({
       return (
         item.title.toLowerCase().includes(q) ||
         plain.includes(q) ||
-        item.slug.toLowerCase().includes(q)
+        item.slug.toLowerCase().includes(q) ||
+        Boolean(item.showHost && item.host && item.host.toLowerCase().includes(q))
       );
     });
   }, [activities, query]);

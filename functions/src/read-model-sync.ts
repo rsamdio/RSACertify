@@ -7,6 +7,9 @@ type PublicCatalogItem = {
   description: string;
   date: string | null;
   status: string;
+  host?: string;
+  showHost?: boolean;
+  showRecipientsCount?: boolean;
   ogImage: string;
   updatedAt: number;
   seo?: Record<string, unknown>;
@@ -33,6 +36,9 @@ const CATALOG_METADATA_FIELDS = [
   'description',
   'status',
   'date',
+  'host',
+  'showHost',
+  'showRecipientsCount',
   'seo',
   'templates',
   'defaultTemplateKey',
@@ -68,12 +74,25 @@ export const syncActivityCatalogToRtdb = fn.firestore
     const firestoreCatalogRef = firestore.doc(`public/catalog/items/${slug}`);
 
     if (!change.after.exists) {
+      const invitesCleanPromise = firestore
+        .collection('invites')
+        .where('activitySlug', '==', slug)
+        .get()
+        .then((snap) => {
+          if (snap.empty) return;
+          const b = firestore.batch();
+          snap.docs.forEach((d) => b.delete(d.ref));
+          return b.commit();
+        })
+        .catch((err) => console.warn(`Error cleaning invites for activity ${slug}:`, err));
+
       await Promise.all([
         adminCatalogRef.remove().catch(() => undefined),
         publicCatalogRef.remove().catch(() => undefined),
         publicActivityRef.remove().catch(() => undefined),
         db.ref(`activities/${slug}`).remove().catch(() => undefined),
-        firestoreCatalogRef.delete().catch(() => undefined)
+        firestoreCatalogRef.delete().catch(() => undefined),
+        invitesCleanPromise
       ]);
       return;
     }
@@ -129,6 +148,9 @@ export const syncActivityCatalogToRtdb = fn.firestore
       description: String(data.description || ''),
       date: data.date ? String(data.date) : null,
       status,
+      host: data.host ? String(data.host).trim() : '',
+      showHost: Boolean(data.showHost),
+      showRecipientsCount: Boolean(data.showRecipientsCount),
       ogImage: '',
       updatedAt,
       seo: (data.seo && typeof data.seo === 'object'

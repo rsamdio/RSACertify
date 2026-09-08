@@ -69,6 +69,9 @@ export type Activity = {
     schemaType?: string;
     robots?: string;
   };
+  host?: string;
+  showHost?: boolean;
+  showRecipientsCount?: boolean;
   templates: Record<string, TemplateConfig>;
   defaultTemplateKey: string;
   participantFields: ParticipantField[];

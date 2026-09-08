@@ -12,7 +12,7 @@ export function JsonLd({ data }: Props) {
           // eslint-disable-next-line react/no-danger
           key={index}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(item).replace(/</g, "\\u003c") }}
         />
       ))}
     </>

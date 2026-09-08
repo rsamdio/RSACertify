@@ -15,6 +15,9 @@ type CatalogRow = {
   description?: string;
   date?: string;
   status: "active" | "closed" | "draft";
+  host?: string;
+  showHost?: boolean;
+  showRecipientsCount?: boolean;
   participantsCount?: number;
   certificatesCount?: number;
 };
@@ -44,6 +47,8 @@ async function deleteActivityDeep(slug: string) {
   };
   await batchDelete(`activities/${slug}/participants`);
   await batchDelete(`activities/${slug}/managers`);
+  await batchDelete(`activities/${slug}/lookupKeys`);
+  await batchDelete(`activities/${slug}/secrets`);
   await deleteDoc(doc(db, "activities", slug));
 }
 
@@ -118,6 +123,7 @@ function ActivitiesList() {
       return (
         row.title.toLowerCase().includes(q) ||
         row.slug.toLowerCase().includes(q) ||
+        (row.host && row.host.toLowerCase().includes(q)) ||
         descriptionToPlainText(String(row.description || ""))
           .toLowerCase()
           .includes(q)
@@ -246,6 +252,11 @@ function ActivitiesList() {
                     >
                       {row.title}
                     </Link>
+                    {row.host ? (
+                      <span className="meta" style={{ display: "block", fontSize: "0.8rem", marginTop: "0.15rem" }}>
+                        {row.host}
+                      </span>
+                    ) : null}
                   </td>
                   <td>
                     <span className={`badge badge-${row.status}`}>{row.status}</span>

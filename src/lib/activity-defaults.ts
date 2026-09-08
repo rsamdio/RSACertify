@@ -11,6 +11,25 @@ export const DEFAULT_PARTICIPANT_FIELDS: ParticipantField[] = [
   }
 ];
 
+export const RESERVED_SLUGS = new Set([
+  "admin",
+  "api",
+  "playbook",
+  "privacy",
+  "terms",
+  "assets",
+  "public",
+  "llms.txt",
+  "robots.txt",
+  "sitemap.xml",
+  "favicon.ico",
+  "manifest.json"
+]);
+
+export function isReservedSlug(slug: string): boolean {
+  return RESERVED_SLUGS.has(slug.trim().toLowerCase());
+}
+
 export function slugify(input: string): string {
   return input
     .trim()
@@ -25,18 +44,27 @@ export function createActivityDefaults(input: {
   title: string;
   description: string;
   date?: string;
+  host?: string;
+  showHost?: boolean;
+  showRecipientsCount?: boolean;
 }): Activity {
   const activity: Activity = {
     slug: input.slug,
     title: input.title,
     description: input.description,
     status: "draft",
+    showHost: Boolean(input.showHost),
+    showRecipientsCount: Boolean(input.showRecipientsCount),
     templates: {},
     defaultTemplateKey: "",
     participantFields: DEFAULT_PARTICIPANT_FIELDS,
     participantsCount: 0,
     certificatesCount: 0
   };
+
+  if (input.host?.trim()) {
+    activity.host = input.host.trim();
+  }
   
   if (input.date) {
     activity.date = input.date;

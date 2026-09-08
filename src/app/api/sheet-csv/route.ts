@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invalid url" }, { status: 400 });
   }
 
-  if (parsed.hostname !== "docs.google.com") {
+  if (parsed.protocol !== "https:" || parsed.hostname !== "docs.google.com") {
     return NextResponse.json({ error: "Only Google Sheets links are supported" }, { status: 400 });
   }
 
@@ -49,7 +49,20 @@ export async function GET(req: NextRequest) {
         { status: 502 }
       );
     }
+    const contentLength = parseInt(res.headers.get("content-length") || "0", 10);
+    if (contentLength > 10 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: "Spreadsheet is too large (exceeds 10MB limit)." },
+        { status: 413 }
+      );
+    }
     const text = await res.text();
+    if (text.length > 10 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: "Spreadsheet is too large (exceeds 10MB limit)." },
+        { status: 413 }
+      );
+    }
     if (!text.trim() || text.trimStart().startsWith("<!DOCTYPE") || text.includes("<html")) {
       return NextResponse.json(
         {

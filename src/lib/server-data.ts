@@ -7,6 +7,9 @@ export type CatalogRecord = {
   description: string;
   date?: string;
   status: "active" | "closed";
+  host?: string;
+  showHost?: boolean;
+  showRecipientsCount?: boolean;
   ogImage?: string;
   updatedAt?: number;
   seo?: {
@@ -48,6 +51,9 @@ export async function getCatalogActivities(): Promise<CatalogRecord[]> {
         description: item.description || "",
         date: item.date || undefined,
         status: item.status === "closed" ? ("closed" as const) : ("active" as const),
+        host: item.host ? String(item.host).trim() : undefined,
+        showHost: Boolean(item.showHost),
+        showRecipientsCount: Boolean(item.showRecipientsCount),
         ogImage: undefined,
         updatedAt: typeof item.updatedAt === "number" ? item.updatedAt : undefined,
         seo: item.seo
@@ -88,6 +94,9 @@ export async function getActivityBySlug(slug: string): Promise<Activity | null> 
       description: String(raw.description || ""),
       date: raw.date ? String(raw.date) : undefined,
       status: status as Activity["status"],
+      host: raw.host ? String(raw.host).trim() : undefined,
+      showHost: Boolean(raw.showHost),
+      showRecipientsCount: Boolean(raw.showRecipientsCount),
       seo,
       defaultTemplateKey: String(raw.defaultTemplateKey || ""),
       templates,

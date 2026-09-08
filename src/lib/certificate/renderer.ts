@@ -24,9 +24,10 @@ function calculateDynamicWidth(value: string | number, canvasWidth: number): num
 }
 
 function resolveFieldValue(participant: Participant, field: ParticipantField): string {
-  if (field.key === "name") return participant.name ?? "";
-  if (field.key === "lookup") return participant.lookup ?? "";
-  return participant.additionalFields?.[field.key] ?? "";
+  if (field.key === "name") return String(participant.name ?? "");
+  if (field.key === "lookup") return String(participant.lookup ?? "");
+  const raw = participant.additionalFields?.[field.key];
+  return raw !== undefined && raw !== null ? String(raw) : "";
 }
 
 function calculateOptimalFontSize(

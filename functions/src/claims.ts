@@ -39,13 +39,11 @@ async function findManagedActivities(
 
   try {
     const byUidField = await db.collectionGroup("managers").where("uid", "==", uid).get();
-    if (byUidField.size > 0) {
-      for (const managerDoc of byUidField.docs) {
-        const activitySlug = managerDoc.ref.parent.parent?.id;
-        if (activitySlug) managed[activitySlug] = true;
-      }
-      return managed;
+    for (const managerDoc of byUidField.docs) {
+      const activitySlug = managerDoc.ref.parent.parent?.id;
+      if (activitySlug) managed[activitySlug] = true;
     }
+    return managed;
   } catch (err) {
     // Missing COLLECTION_GROUP index (or similar) — fall back to per-activity docs.
     console.warn("managers collectionGroup query failed; using per-activity fallback", err);

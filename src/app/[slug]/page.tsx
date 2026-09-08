@@ -35,7 +35,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = activity.title;
   const description =
     descriptionToPlainText(activity.description) ||
-    `Download your verified certificate for ${activity.title} from Rotaract Certify.`;
+    (activity.showHost && activity.host?.trim()
+      ? `Download your verified certificate for ${activity.title} hosted by ${activity.host.trim()} from Rotaract Certify.`
+      : `Download your verified certificate for ${activity.title} from Rotaract Certify.`);
   const ogImage = DEFAULT_OG_IMAGE;
   const keywords =
     activity.seo?.keywords?.trim() || DEFAULT_SEO_KEYWORDS;
@@ -71,10 +73,17 @@ export default async function ActivityPage({ params }: Props) {
 
   const pageUrl = `https://certify.rsamdio.org/${activity.slug}/`;
   const plainDescription = descriptionToPlainText(activity.description);
-  const trustLine = formatActivityTrust(
-    activity.participantsCount,
-    activity.certificatesCount
-  );
+  const trustLine = activity.showRecipientsCount
+    ? formatActivityTrust(
+        activity.participantsCount,
+        activity.certificatesCount
+      )
+    : null;
+  const organizerName =
+    activity.showHost && activity.host?.trim()
+      ? activity.host.trim()
+      : "Rotaract South Asia MDIO";
+
   const jsonLd = [
     {
       "@context": "https://schema.org",
@@ -109,13 +118,13 @@ export default async function ActivityPage({ params }: Props) {
                 : "https://schema.org/EventCancelled",
             organizer: {
               "@type": "Organization",
-              name: "Rotaract South Asia MDIO"
+              name: organizerName
             }
           }
         : {
             publisher: {
               "@type": "Organization",
-              name: "Rotaract South Asia MDIO"
+              name: organizerName
             }
           })
     }
@@ -140,6 +149,9 @@ export default async function ActivityPage({ params }: Props) {
           <span className={`quiet-status${activity.status === "closed" ? " is-closed" : ""}`}>
             {activity.status === "active" ? "Available now" : "No longer available"}
           </span>
+          {activity.showHost && activity.host?.trim() ? (
+            <span className="activity-host-meta">Hosted by {activity.host.trim()}</span>
+          ) : null}
           {trustLine ? <span className="activity-trust-meta">{trustLine}</span> : null}
         </div>
         <h1 className="activity-hero-title">{activity.title}</h1>

@@ -108,32 +108,41 @@ export const onParticipantDelete = fn.firestore
                 return; // Don't throw - event might have been deleted
             }
             
-            const currentCount = Number(eventDoc.data()?.participantsCount || 0);
-            if (currentCount <= 0) {
-                if (currentCount < 0) {
-                    await eventRef.update({
-                        participantsCount: 0,
-                        updatedAt: getFieldValue().serverTimestamp()
-                    });
-                }
-                return;
+            const eventData = eventDoc.data() || {};
+            const currentParticipantsCount = Number(eventData.participantsCount || 0);
+            const currentCertificatesCount = Number(eventData.certificatesCount || 0);
+            const deletedData = snap.data() || {};
+            const wasDownloaded = deletedData.certificateStatus === 'downloaded';
+
+            const updatePayload: Record<string, unknown> = {
+                updatedAt: getFieldValue().serverTimestamp()
+            };
+
+            if (currentParticipantsCount > 0) {
+                updatePayload.participantsCount = getFieldValue().increment(-1);
+                validateCounter(currentParticipantsCount - 1, 'participantsCount');
+            } else {
+                updatePayload.participantsCount = 0;
             }
 
-            const newCount = currentCount - 1;
-            validateCounter(newCount, 'participantsCount');
-            
+            if (wasDownloaded) {
+                if (currentCertificatesCount > 0) {
+                    updatePayload.certificatesCount = getFieldValue().increment(-1);
+                    validateCounter(currentCertificatesCount - 1, 'certificatesCount');
+                } else {
+                    updatePayload.certificatesCount = 0;
+                }
+            }
+
             // Retry the update operation
             await retryCounterUpdate(async () => {
-                await eventRef.update({
-                    participantsCount: getFieldValue().increment(-1),
-                    updatedAt: getFieldValue().serverTimestamp()
-                });
+                await eventRef.update(updatePayload);
             });
             
         } catch (error) {
             // Log error but don't throw - prevent cascade failures
             // Counter can be reconciled later using migrateCounters
-            console.error(`Error decrementing participantsCount for event ${eventId}:`, error);
+            console.error(`Error decrementing counters for event ${eventId}:`, error);
             // Don't throw - this is a non-critical operation that can be reconciled
         }
     });
