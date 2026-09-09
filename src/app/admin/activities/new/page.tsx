@@ -167,7 +167,7 @@ function NewActivityForm() {
               id="host"
               value={host}
               onChange={(e) => setHost(e.target.value)}
-              placeholder="e.g. Rotaract Club of Colombo / RID 3220"
+              placeholder="e.g. Rotaract Club of Bangalore East / RI District 3191"
             />
             <p className="meta" style={{ margin: "0.35rem 0 0" }}>
               Club, district, or committee organizing this certificate issuance.

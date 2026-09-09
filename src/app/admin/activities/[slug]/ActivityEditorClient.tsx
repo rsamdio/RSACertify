@@ -20,10 +20,12 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch
 } from "firebase/firestore";
 import type { Activity, ActivityStatus, FieldPlacement, Participant, ParticipantField } from "@/types/domain";
@@ -603,7 +605,8 @@ export function ActivityEditorClient({ slug }: Props) {
     try {
       const { db } = getFirebaseServices();
       const removeKeys = options?.removeTemplateKeys || [];
-      const { seo, ...rest } = next;
+      const { seo, participantsCount, certificatesCount, ...rest } = next;
+      delete (rest as Record<string, unknown>).bulkImportActive;
       const keywords =
         String(seo?.keywords || "").trim() || DEFAULT_SEO_KEYWORDS;
       const seoRest = Object.fromEntries(
@@ -703,6 +706,13 @@ export function ActivityEditorClient({ slug }: Props) {
     await copySubcollection(`activities/${slug}/managers`, `activities/${nextSlug}/managers`);
     await copySubcollection(`activities/${slug}/lookupKeys`, `activities/${nextSlug}/lookupKeys`);
     await copySubcollection(`activities/${slug}/secrets`, `activities/${nextSlug}/secrets`);
+
+    const invitesSnap = await getDocs(query(collection(db, "invites"), where("activitySlug", "==", slug)));
+    if (!invitesSnap.empty) {
+      const inviteBatch = writeBatch(db);
+      invitesSnap.docs.forEach((d) => inviteBatch.update(d.ref, { activitySlug: nextSlug }));
+      await inviteBatch.commit();
+    }
 
     await deleteSubcollection(`activities/${slug}/participants`);
     await deleteSubcollection(`activities/${slug}/managers`);
@@ -2050,7 +2060,7 @@ export function ActivityEditorClient({ slug }: Props) {
                 id="host"
                 value={activity.host || ""}
                 onChange={(e) => setActivity({ ...activity, host: e.target.value })}
-                placeholder="e.g. Rotaract Club of Colombo / RID 3220"
+                placeholder="e.g. Rotaract Club of Bangalore East / RI District 3191"
               />
               <p className="meta" style={{ margin: "0.35rem 0 0" }}>
                 Club, district, or committee organizing this certificate issuance.

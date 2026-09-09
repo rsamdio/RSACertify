@@ -33,12 +33,17 @@ export function ActivityClient({ activity }: Props) {
 
   async function onSearch(e: React.FormEvent) {
     e.preventDefault();
+    const cleanLookup = lookup.trim();
+    if (!cleanLookup) {
+      setError("Please enter your email or certificate code.");
+      return;
+    }
     setSearching(true);
     setError("");
     setParticipant(null);
     trackEvent("lookup_submit", { slug: activity.slug });
     try {
-      const result = await verifyCertificate(activity.slug, lookup);
+      const result = await verifyCertificate(activity.slug, cleanLookup);
       if (!result.found || !result.participant) {
         trackEvent("lookup_miss", { slug: activity.slug });
         setError("We couldn’t find a certificate for that lookup. Please check and try again.");
@@ -63,22 +68,34 @@ export function ActivityClient({ activity }: Props) {
 
   async function onDownload() {
     if (!participant) return;
+    const designKey = participant.templateKey || resolvedTemplateKey;
+    const templateUrl = resolvedTemplateUrl || defaultTemplateUrl;
+    if (!templateUrl) {
+      setError("The certificate artwork for this activity is not available yet. Please contact the organizers.");
+      return;
+    }
     setDownloading(true);
     setError("");
     setLoadFonts(true);
     trackEvent("download_start", { slug: activity.slug });
+    let canvas: HTMLCanvasElement | null = null;
     try {
       const { renderCertificateCanvas, generatePdfFromCanvas } = await import(
         "@/lib/certificate/renderer"
       );
-      const designKey = participant.templateKey || resolvedTemplateKey;
-      const canvas = await renderCertificateCanvas({
-        templateUrl: resolvedTemplateUrl || defaultTemplateUrl,
+      canvas = await renderCertificateCanvas({
+        templateUrl,
         participant,
         fields: resolveFieldsForDesign(activity, designKey)
       });
       const pdf = await generatePdfFromCanvas(canvas);
-      pdf.save(`certificate-${activity.slug}-${participant.name.replace(/\s+/g, "-").toLowerCase()}.pdf`);
+      const safeName =
+        participant.name
+          .trim()
+          .replace(/[^\w\s-]/g, "")
+          .replace(/\s+/g, "-")
+          .toLowerCase() || "certificate";
+      pdf.save(`certificate-${activity.slug}-${safeName}.pdf`);
       if (token) {
         await markCertificateDownloaded({
           activitySlug: activity.slug,
@@ -91,6 +108,10 @@ export function ActivityClient({ activity }: Props) {
       trackEvent("download_error", { slug: activity.slug });
       setError("We couldn’t prepare your certificate. Please try again.");
     } finally {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
       setDownloading(false);
     }
   }
