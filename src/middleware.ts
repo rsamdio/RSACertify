@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { shouldRejectPublicPath } from "@/lib/activity-defaults";
 
 /**
  * Production-safe CSP for Next.js on Netlify.
@@ -8,7 +9,42 @@ import { NextRequest, NextResponse } from "next/server";
  * Host allowlists + 'unsafe-inline' keep App Check, Auth, Analytics, and App
  * Router hydration working. 'unsafe-eval' stays development-only for HMR.
  */
-export function middleware(_request: NextRequest) {
+function applySecurityHeaders(response: NextResponse, csp: string) {
+  response.headers.set("Content-Security-Policy", csp);
+  // same-origin breaks Firebase signInWithPopup (window.closed / opener access).
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  return response;
+}
+
+function blockedPathResponse(csp: string) {
+  const response = new NextResponse(
+    `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found</title>
+  </head>
+  <body>
+    <main>
+      <h1>Page not found</h1>
+      <p>That certificate page may be unavailable, or the link may be incorrect.</p>
+      <p><a href="/">Back to Rotaract Certify</a></p>
+    </main>
+  </body>
+</html>`,
+    {
+      status: 404,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "public, max-age=300"
+      }
+    }
+  );
+  return applySecurityHeaders(response, csp);
+}
+
+export function middleware(request: NextRequest) {
   const scriptSrcEval =
     process.env.NODE_ENV === "development" ? "'unsafe-eval'" : null;
 
@@ -73,11 +109,11 @@ export function middleware(_request: NextRequest) {
     .join("; ")
     .replace(/\s{2,}/g, " ");
 
-  const response = NextResponse.next();
-  response.headers.set("Content-Security-Policy", csp);
-  // same-origin breaks Firebase signInWithPopup (window.closed / opener access).
-  response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
-  return response;
+  if (shouldRejectPublicPath(request.nextUrl.pathname)) {
+    return blockedPathResponse(csp);
+  }
+
+  return applySecurityHeaders(NextResponse.next(), csp);
 }
 
 export const config = {

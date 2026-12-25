@@ -22,11 +22,11 @@ const STEPS = [
   },
   {
     title: "Add recipients and certificate fields",
-    body: "Define which columns appear on certificates, then import a CSV or Google Sheet, or add recipients one by one. Every recipient needs a unique lookup (email or redeem code). Assign a design key when you use more than one artwork."
+    body: "Define which columns can appear on certificates, then import a CSV or Google Sheet, or add recipients one by one. Every recipient needs a unique lookup (email or redeem code). Assign a design key when you use more than one artwork."
   },
   {
     title: "Place text on each design",
-    body: "On Placement, position name and other certificate fields on the artwork. Each design can have its own layout. Use a tablet or desktop for drag-to-position."
+    body: "On Placement, position name and other certificate fields on the artwork. Each design can have its own layout, and you can hide a field on one design while keeping it on another. Use a tablet or desktop for drag-to-position."
   },
   {
     title: "Publish and share",

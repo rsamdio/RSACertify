@@ -1593,6 +1593,27 @@ textarea {
   accent-color: var(--cranberry);
 }
 
+.placement-field-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  grid-column: 1 / -1;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.placement-field-controls:disabled {
+  opacity: 0.55;
+}
+
+@media (max-width: 860px) {
+  .placement-field-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
 .import-split {
   display: grid;
   grid-template-columns: 1fr 1fr;

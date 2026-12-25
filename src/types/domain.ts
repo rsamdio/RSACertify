@@ -23,6 +23,8 @@ export type FieldPlacement = {
   text_align: "left" | "center" | "right";
   bold?: boolean;
   italic?: boolean;
+  /** When false, this field is not drawn on this design. Missing or true = show if the schema allows. */
+  visible?: boolean;
 };
 
 /**

@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { shouldLookupActivitySlug } from "@/lib/activity-defaults";
 import { firebasePublicConfig } from "@/lib/firebase-config";
 import type { Activity, ParticipantField } from "@/types/domain";
 
@@ -66,7 +68,13 @@ export async function getCatalogActivities(): Promise<CatalogRecord[]> {
   }
 }
 
-export async function getActivityBySlug(slug: string): Promise<Activity | null> {
+function isExpectedPublicMiss(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /RTDB fetch failed \((400|401|403|404)\)/.test(message);
+}
+
+export const getActivityBySlug = cache(async (slug: string): Promise<Activity | null> => {
+  if (!shouldLookupActivitySlug(slug)) return null;
   try {
     const raw = await fetchRtdbJson<Record<string, unknown> | null>(
       `public/activities/${encodeURIComponent(slug)}`
@@ -107,7 +115,9 @@ export async function getActivityBySlug(slug: string): Promise<Activity | null> 
         typeof raw.certificatesCount === "number" ? raw.certificatesCount : undefined
     };
   } catch (err) {
-    console.error("getActivityBySlug failed", err);
+    if (!isExpectedPublicMiss(err)) {
+      console.error("getActivityBySlug failed", err);
+    }
     return null;
   }
-}
+});

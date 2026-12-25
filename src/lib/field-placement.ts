@@ -67,6 +67,24 @@ export function toFieldSchema(field: ParticipantField): ParticipantFieldSchema {
   };
 }
 
+/** Recipients “On certificate”: name is always eligible; otherwise only explicit false is records-only. */
+export function isSchemaEligible(field: Pick<ParticipantFieldSchema, "key" | "onCertificate">): boolean {
+  return field.key === "name" || field.onCertificate !== false;
+}
+
+/** Missing `visible` means the field is shown on that design. */
+export function isVisibleOnDesign(field: { visible?: boolean }): boolean {
+  return field.visible !== false;
+}
+
+/** Draw gate for canvas and preview. Does not mutate schema `onCertificate`. */
+export function shouldDrawField(
+  field: Pick<ParticipantField, "key" | "onCertificate"> & { visible?: boolean }
+): boolean {
+  if (field.key === "name") return true;
+  return isSchemaEligible(field) && isVisibleOnDesign(field);
+}
+
 export function stripParticipantFieldsToSchema(fields: ParticipantField[]): ParticipantFieldSchema[] {
   return fields.map(toFieldSchema);
 }
@@ -160,9 +178,11 @@ export function resolveFieldsForDesign(
       (fieldHasLegacyStyle(field)
         ? placementFromLegacyField(field)
         : defaultPlacementForField(field.key, index));
+    const schema = toFieldSchema(field);
     return {
-      ...toFieldSchema(field),
-      ...placement
+      ...schema,
+      ...placement,
+      onCertificate: schema.onCertificate
     };
   });
 }
@@ -183,6 +203,10 @@ export function updateDesignFieldPlacement(
         label: fieldKey
       }
     );
+  const nextPatch = { ...patch };
+  if (fieldKey === "name" && nextPatch.visible === false) {
+    delete nextPatch.visible;
+  }
   return {
     ...activity,
     templates: {
@@ -191,7 +215,7 @@ export function updateDesignFieldPlacement(
         ...template,
         fields: {
           ...(template.fields || {}),
-          [fieldKey]: { ...current, ...patch }
+          [fieldKey]: { ...current, ...nextPatch }
         }
       }
     }

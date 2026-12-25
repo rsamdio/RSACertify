@@ -1,5 +1,5 @@
 import type { Participant, ParticipantField } from "@/types/domain";
-import { canvasFontString } from "@/lib/field-placement";
+import { canvasFontString, shouldDrawField } from "@/lib/field-placement";
 
 const BASE_WIDTH = 794;
 
@@ -139,7 +139,7 @@ export async function renderCertificateCanvas(input: {
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
 
   for (const field of input.fields) {
-    if (field.onCertificate === false) continue;
+    if (!shouldDrawField(field)) continue;
     const value = resolveFieldValue(input.participant, field);
     if (!value && field.required !== false) continue;
     const family = field.font_family || "Arial";

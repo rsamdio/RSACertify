@@ -37,10 +37,12 @@ import { DEFAULT_SEO_KEYWORDS } from "@/lib/site-seo";
 import {
   addFieldPlacementToAllDesigns,
   hydrateActivityPlacements,
+  isSchemaEligible,
   removeFieldPlacementFromAllDesigns,
   resolveDesignKey,
   resolveFieldsForDesign,
   seedTemplateFields,
+  shouldDrawField,
   stripParticipantFieldsToSchema,
   toFieldSchema,
   updateDesignFieldPlacement
@@ -506,19 +508,24 @@ export function ActivityEditorClient({ slug }: Props) {
     return resolveDesignKey(activity, previewTemplateKey);
   }, [activity, previewTemplateKey]);
 
-  const placementFields = useMemo(() => {
+  const placementPanelFields = useMemo(() => {
     if (!activity || !activeDesignKey) return [];
     return resolveFieldsForDesign(activity, activeDesignKey)
-      .map((field) => ({ field }))
-      .filter(({ field }) => field.onCertificate !== false);
+      .map((field) => ({ field, shownOnDesign: shouldDrawField(field) }))
+      .filter(({ field }) => isSchemaEligible(field));
   }, [activity, activeDesignKey]);
 
+  const placementDrawFields = useMemo(
+    () => placementPanelFields.filter(({ shownOnDesign }) => shownOnDesign),
+    [placementPanelFields]
+  );
+
   useEffect(() => {
-    if (!placementFields.length) return;
+    if (!placementPanelFields.length) return;
     setPreviewSamples((prev) => {
       let changed = false;
       const next = { ...prev };
-      for (const { field } of placementFields) {
+      for (const { field } of placementPanelFields) {
         if (next[field.key] === undefined) {
           next[field.key] = defaultSampleForField(field);
           changed = true;
@@ -527,13 +534,13 @@ export function ActivityEditorClient({ slug }: Props) {
       return changed ? next : prev;
     });
     setSelectedPlacementKey((prev) => {
-      if (prev && placementFields.some(({ field }) => field.key === prev)) return prev;
-      return placementFields[0]?.field.key ?? null;
+      if (prev && placementPanelFields.some(({ field }) => field.key === prev)) return prev;
+      return placementPanelFields[0]?.field.key ?? null;
     });
-  }, [placementFields]);
+  }, [placementPanelFields]);
 
   const hasTemplate = Boolean(activity && Object.keys(activity.templates || {}).length > 0);
-  const canPlaceFields = hasTemplate && placementFields.length > 0;
+  const canPlaceFields = hasTemplate && placementPanelFields.length > 0;
   const designKeys = useMemo(
     () => (activity ? Object.keys(activity.templates || {}).sort() : []),
     [activity]
@@ -1164,6 +1171,7 @@ export function ActivityEditorClient({ slug }: Props) {
   }
 
   function updatePlacement(fieldKey: string, patch: Partial<FieldPlacement>) {
+    if (fieldKey === "name" && patch.visible === false) return;
     setActivity((prev) => {
       if (!prev) return prev;
       const designKey = resolveDesignKey(prev, previewTemplateKey);
@@ -1172,10 +1180,26 @@ export function ActivityEditorClient({ slug }: Props) {
     });
   }
 
+  function setFieldVisibleOnDesign(fieldKey: string, visible: boolean) {
+    if (fieldKey === "name") return;
+    updatePlacement(fieldKey, { visible });
+    if (!visible) {
+      if (draggingKey === fieldKey) {
+        boxDragOffsetRef.current = null;
+        setDraggingKey(null);
+      }
+      if (resizingKey === fieldKey) {
+        resizeStartRef.current = null;
+        setResizingKey(null);
+        setResizeEdge(null);
+      }
+    }
+  }
+
   function copyPlacementToAllDesigns() {
     setConfirmState({
       title: "Overwrite placement on all other designs?",
-      body: "This will copy the exact field positions, fonts, and styling from this design onto all other designs in this activity.",
+      body: "This will copy the exact field positions, fonts, styling, and which fields are shown or hidden from this design onto all other designs in this activity.",
       confirmLabel: "Overwrite all",
       danger: true,
       action: () => {
@@ -1218,8 +1242,8 @@ export function ActivityEditorClient({ slug }: Props) {
       }
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
       e.preventDefault();
-      const field = placementFields.find((row) => row.field.key === fieldKey)?.field;
-      if (!field) return;
+      const field = placementPanelFields.find((row) => row.field.key === fieldKey)?.field;
+      if (!field || !shouldDrawField(field)) return;
       const step = e.shiftKey ? 0.1 : 0.5;
       let x = parsePercentNumber(field.x ?? "50%");
       let y = parsePercentNumber(field.y ?? "50%");
@@ -1235,9 +1259,11 @@ export function ActivityEditorClient({ slug }: Props) {
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tab, selectedPlacementKey, guideMode, placementFields, previewTemplateKey]);
+  }, [tab, selectedPlacementKey, guideMode, placementPanelFields, previewTemplateKey]);
 
   function onHandlePointerDown(fieldKey: string, e: ReactPointerEvent<HTMLDivElement>) {
+    const field = placementPanelFields.find((row) => row.field.key === fieldKey)?.field;
+    if (!field || !shouldDrawField(field)) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     boxDragOffsetRef.current = null;
@@ -1255,7 +1281,8 @@ export function ActivityEditorClient({ slug }: Props) {
     const pointerY = ((e.clientY - rect.top) / rect.height) * 100;
     if (boxDragOffsetRef.current) {
       const { dx, dy } = boxDragOffsetRef.current;
-      const field = placementFields.find((row) => row.field.key === fieldKey)?.field;
+      const field = placementPanelFields.find((row) => row.field.key === fieldKey)?.field;
+      if (field && !shouldDrawField(field)) return;
       const widthPct = parsePercentNumber(field?.width ?? "70%", 70);
       const xPct = clamp(pointerX - dx, 0, Math.max(0, 100 - widthPct));
       const yPct = clamp(pointerY - dy, 0, 100);
@@ -1279,8 +1306,8 @@ export function ActivityEditorClient({ slug }: Props) {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     const stage = stageRef.current;
-    const field = placementFields.find((row) => row.field.key === fieldKey)?.field;
-    if (!stage || !field) return;
+    const field = placementPanelFields.find((row) => row.field.key === fieldKey)?.field;
+    if (!stage || !field || !shouldDrawField(field)) return;
     const rect = stage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const xPct = parsePercentNumber(field.x ?? "50%");
@@ -1299,8 +1326,8 @@ export function ActivityEditorClient({ slug }: Props) {
   ) {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const field = placementFields.find((row) => row.field.key === fieldKey)?.field;
-    if (!field) return;
+    const field = placementPanelFields.find((row) => row.field.key === fieldKey)?.field;
+    if (!field || !shouldDrawField(field)) return;
     resizeStartRef.current = {
       x: parsePercentNumber(field.x ?? "50%"),
       width: parsePercentNumber(field.width ?? "70%", 70)
@@ -1830,7 +1857,7 @@ export function ActivityEditorClient({ slug }: Props) {
     if (tab !== "layout" || !activity) return;
     const key = resolveDesignKey(activity, previewTemplateKey);
     const templateUrl = (key && activity.templates[key]?.url) || "";
-    const fields = resolveFieldsForDesign(activity, key).filter((f) => f.onCertificate !== false);
+    const fields = resolveFieldsForDesign(activity, key).filter(shouldDrawField);
     if (!templateUrl || !fields.length) return;
     let cancelled = false;
     const timer = setTimeout(() => {
@@ -2207,8 +2234,8 @@ export function ActivityEditorClient({ slug }: Props) {
               <div>
                 <h3>Certificate fields</h3>
                 <p className="meta">
-                  Collect any columns you need for records. Only fields marked &ldquo;On certificate&rdquo; are placed on
-                  the design.
+                  Collect any columns you need for records. Fields marked &ldquo;On certificate&rdquo; can be placed
+                  on designs. You can still hide a field on a specific design from Placement.
                 </p>
               </div>
             </summary>
@@ -2979,7 +3006,7 @@ export function ActivityEditorClient({ slug }: Props) {
           ) : null}
           {!canPlaceFields ? (
             <div className="stack">
-              {!placementFields.length ? (
+              {!placementPanelFields.length ? (
                 <div className="card admin-panel">
                   <h3 style={{ marginTop: 0 }}>Turn on a certificate field first</h3>
                   <p className="meta">
@@ -3006,11 +3033,15 @@ export function ActivityEditorClient({ slug }: Props) {
           ) : (
             <div className="placement-split">
               <div className="placement-controls">
-                {placementFields.map(({ field }, panelIndex) => (
+                {placementDrawFields.length === 1 &&
+                placementPanelFields.some(({ shownOnDesign }) => !shownOnDesign) ? (
+                  <p className="meta">Only the name is shown on this design.</p>
+                ) : null}
+                {placementPanelFields.map(({ field, shownOnDesign }, panelIndex) => (
                   <PlacementFieldPanel
                     key={field.key}
                     title={field.label || field.key}
-                    meta={`${String(field.x)} · ${String(field.y)} · ${field.font_size}px${
+                    meta={`${shownOnDesign ? "" : "Hidden on this design · "}${String(field.x)} · ${String(field.y)} · ${field.font_size}px${
                       field.font_family ? ` · ${field.font_family}` : ""
                     }${field.bold ? " · bold" : ""}${field.italic ? " · italic" : ""}`}
                     defaultOpen={panelIndex === 0}
@@ -3019,6 +3050,23 @@ export function ActivityEditorClient({ slug }: Props) {
                       if (open) setSelectedPlacementKey(field.key);
                     }}
                   >
+                    <div className="row" style={{ gridColumn: "1 / -1", justifyContent: "space-between" }}>
+                      <label className="toggle-check">
+                        <input
+                          type="checkbox"
+                          checked={shownOnDesign}
+                          disabled={field.key === "name"}
+                          onChange={(e) => setFieldVisibleOnDesign(field.key, e.target.checked)}
+                        />
+                        <span>Show on this design</span>
+                      </label>
+                      {field.key === "name" ? (
+                        <span className="meta">Always shown</span>
+                      ) : !shownOnDesign ? (
+                        <span className="meta">Hidden on this design only</span>
+                      ) : null}
+                    </div>
+                    <fieldset className="placement-field-controls" disabled={!shownOnDesign}>
                     <div className="field" style={{ gridColumn: "1 / -1" }}>
                       <label htmlFor={`sample-${field.key}`}>Sample text</label>
                       <input
@@ -3078,6 +3126,7 @@ export function ActivityEditorClient({ slug }: Props) {
                       <label htmlFor={`font-${field.key}`}>Font</label>
                       <AdminSelect
                         id={`font-${field.key}`}
+                        disabled={!shownOnDesign}
                         value={field.font_family || "Georgia"}
                         options={[
                           ...CERTIFICATE_FONTS.map((font) => ({
@@ -3180,6 +3229,7 @@ export function ActivityEditorClient({ slug }: Props) {
                         />
                       </div>
                     </div>
+                    </fieldset>
                   </PlacementFieldPanel>
                 ))}
                 <div className="row">
@@ -3260,7 +3310,7 @@ export function ActivityEditorClient({ slug }: Props) {
                 </div>
                 <p className="meta" style={{ margin: 0, width: "100%", maxWidth: 420 }}>
                   Placement is per design. Switch the design above to edit that artwork&rsquo;s positions,
-                  fonts, and colors. Edit sample text for each field in the left panels.
+                  fonts, and colors, or hide a field on this design only. Edit sample text for each field in the left panels.
                 </p>
                 <div
                   className={`placement-stage${selectedPlacementKey ? " has-selection" : ""}`}
@@ -3274,7 +3324,7 @@ export function ActivityEditorClient({ slug }: Props) {
                     </p>
                   )}
                   {guideMode !== "clean"
-                    ? placementFields.map(({ field }) => {
+                    ? placementDrawFields.map(({ field }) => {
                         const isActive = selectedPlacementKey === field.key;
                         const xPct = parsePercentNumber(field.x ?? "50%");
                         const yPct = parsePercentNumber(field.y ?? "50%");

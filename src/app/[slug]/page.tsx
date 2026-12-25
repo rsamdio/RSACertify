@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { shouldLookupActivitySlug } from "@/lib/activity-defaults";
 import { getActivityBySlug } from "@/lib/server-data";
 import { BrandMasthead } from "@/components/BrandMasthead";
 import { JsonLd } from "@/components/JsonLd";
@@ -30,6 +31,7 @@ function formatDate(value?: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
+  if (!shouldLookupActivitySlug(slug)) return { title: "Activity not found" };
   const activity = await getActivityBySlug(slug);
   if (!activity) return { title: "Activity not found" };
   const title = activity.title;
@@ -66,6 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ActivityPage({ params }: Props) {
   const { slug } = await params;
+  if (!shouldLookupActivitySlug(slug)) notFound();
   const activity = await getActivityBySlug(slug);
   if (!activity || activity.status === "draft") {
     notFound();
